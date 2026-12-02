@@ -10,6 +10,7 @@ dependencies = [
     "gliner>=0.2.30",
     "datasets>=5.2",
     "seqeval>=1.2.2",
+    "protobuf>=7.36.2",
 ]
 
 [dependency-groups]
