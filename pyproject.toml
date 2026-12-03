@@ -12,6 +12,8 @@ dependencies = [
     "seqeval>=1.2.2",
     "protobuf>=7.36.2",
     "accelerate>=1.16.0",
+    "numpy>=2.4.6",
+    "huggingface-hub>=2.5.0",
 ]
 
 [dependency-groups]

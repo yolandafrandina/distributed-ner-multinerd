@@ -87,6 +87,7 @@ huggingface-hub==2.5.0 \
     # via
     #   accelerate
     #   datasets
+    #   distributed-ner-multinerd
     #   gliner
     #   tokenizers
     #   transformers
@@ -174,6 +175,7 @@ numpy==2.4.6 \
     # via
     #   accelerate
     #   datasets
+    #   distributed-ner-multinerd
     #   gliner
     #   pandas
     #   scikit-learn
