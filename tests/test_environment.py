@@ -1,6 +1,7 @@
 """Test dell'ambiente: librerie importabili e torch CPU."""
 
 import importlib
+from pathlib import Path
 
 import pytest
 
@@ -39,3 +40,24 @@ def test_encoder_tokenizer_loads_and_tokenizes(text: str) -> None:
     assert tokenizer.unk_token_id is not None
     assert set(ids) != {tokenizer.unk_token_id}
     assert sum(i == tokenizer.unk_token_id for i in ids) < len(ids) / 2
+
+
+def test_gliner_training_arguments_setup_device(tmp_path: Path) -> None:
+    """I TrainingArguments di gliner configurano il dispositivo (serve accelerate).
+
+    L'accesso a `.device` esegue `_setup_devices` (transformers/training_args.py:
+    1808-1814), che solleva ImportError se accelerate manca. Nessun modello e
+    nessuna rete: si usa solo la classe di gliner/training/trainer.py:51.
+    """
+    import torch
+    from gliner.training import TrainingArguments
+
+    args = TrainingArguments(
+        output_dir=str(tmp_path / "out"),
+        use_cpu=True,
+        report_to="none",
+    )
+
+    assert args.device == torch.device("cpu")
+    assert args.report_to == []
+    assert not (tmp_path / "out").exists()

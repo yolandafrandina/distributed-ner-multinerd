@@ -11,6 +11,7 @@ dependencies = [
     "datasets>=5.2",
     "seqeval>=1.2.2",
     "protobuf>=7.36.2",
+    "accelerate>=1.16.0",
 ]
 
 [dependency-groups]
