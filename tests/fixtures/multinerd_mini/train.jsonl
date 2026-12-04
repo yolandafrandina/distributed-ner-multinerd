@@ -1,0 +1,43 @@
+{"tokens": ["Mario", "Rossi", "abita0", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita1", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita2", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita3", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita4", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita5", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita6", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita7", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita8", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita9", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita10", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita11", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita12", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Mario", "Rossi", "abita13", "a", "Roma"], "ner_tags": [1, 2, 0, 0, 5], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso0", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso1", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso2", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso3", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso4", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso5", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso6", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso7", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso8", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Luca", "viaggia", "verso9", "Milano", "Nord"], "ner_tags": [1, 0, 0, 5, 6], "lang": "it"}
+{"tokens": ["Nel", "1990", "accadde0", "tutto"], "ner_tags": [0, 27, 0, 0], "lang": "it"}
+{"tokens": ["Nel", "1990", "accadde1", "tutto"], "ner_tags": [0, 27, 0, 0], "lang": "it"}
+{"tokens": ["Nel", "1990", "accadde2", "tutto"], "ner_tags": [0, 27, 0, 0], "lang": "it"}
+{"tokens": ["Nel", "1990", "accadde3", "tutto"], "ner_tags": [0, 27, 0, 0], "lang": "it"}
+{"tokens": ["Nel", "1990", "accadde4", "tutto"], "ner_tags": [0, 27, 0, 0], "lang": "it"}
+{"tokens": ["Nel", "1990", "accadde5", "tutto"], "ner_tags": [0, 27, 0, 0], "lang": "it"}
+{"tokens": ["Una", "giornata0", "senza", "nomi"], "ner_tags": [0, 0, 0, 0], "lang": "it"}
+{"tokens": ["Una", "giornata1", "senza", "nomi"], "ner_tags": [0, 0, 0, 0], "lang": "it"}
+{"tokens": ["Una", "giornata2", "senza", "nomi"], "ner_tags": [0, 0, 0, 0], "lang": "it"}
+{"tokens": ["Una", "giornata3", "senza", "nomi"], "ner_tags": [0, 0, 0, 0], "lang": "it"}
+{"tokens": ["Una", "giornata4", "senza", "nomi"], "ner_tags": [0, 0, 0, 0], "lang": "it"}
+{"tokens": ["La", "ditta", "Fiat", "produce0", "auto"], "ner_tags": [0, 0, 3, 0, 0], "lang": "it"}
+{"tokens": ["La", "ditta", "Fiat", "produce1", "auto"], "ner_tags": [0, 0, 3, 0, 0], "lang": "it"}
+{"tokens": ["Il", "batterio", "E.", "coli", "vive", "qui"], "ner_tags": [0, 0, 9, 10, 0, 0], "lang": "it"}
+{"tokens": ["Il", "treno", "Frecciarossa", "parte0", "ora"], "ner_tags": [0, 0, 29, 0, 0], "lang": "it"}
+{"tokens": ["Il", "treno", "Frecciarossa", "parte1", "ora"], "ner_tags": [0, 0, 29, 0, 0], "lang": "it"}
+{"tokens": ["Il", "treno", "Frecciarossa", "parte2", "ora"], "ner_tags": [0, 0, 29, 0, 0], "lang": "it"}
+{"tokens": ["Anna", "guida", "un", "Fiat", "Panda"], "ner_tags": [1, 0, 0, 29, 30], "lang": "it"}
+{"tokens": ["Ieri", "Paolo", "incontrò", "Giulia", "."], "ner_tags": [0, 1, 0, 1, 0], "lang": "it"}

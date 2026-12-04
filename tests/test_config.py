@@ -31,3 +31,23 @@ def test_dir_is_absolute_child_of_root(path: Path) -> None:
 def test_dir_is_gitignored(path: Path) -> None:
     lines = GITIGNORE.read_text(encoding="utf-8").splitlines()
     assert lines.count(f"{path.name}/") == 1
+
+
+def test_multinerd_tags_ids() -> None:
+    tags = config.MULTINERD_TAGS
+    assert len(tags) == 31
+    assert (tags[0], tags[9], tags[10], tags[30]) == ("O", "B-BIO", "I-BIO", "I-VEHI")
+
+
+def test_id2tag_excludes_only_bio() -> None:
+    assert config.ID2TAG[9] == "O"
+    assert config.ID2TAG[10] == "O"
+    for i, tag in enumerate(config.MULTINERD_TAGS):
+        if i not in (9, 10):
+            assert config.ID2TAG[i] == tag
+
+
+def test_entity_classes() -> None:
+    assert len(config.ENTITY_CLASSES) == 14
+    assert "BIO" not in config.ENTITY_CLASSES
+    assert config.ENTITY_CLASSES[:3] == ("PER", "ORG", "LOC")
