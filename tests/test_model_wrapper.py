@@ -371,3 +371,16 @@ def test_tokenizer_revision_matches_cache_ref() -> None:
 def test_tokenizer_revision_unknown_repo_raises() -> None:
     with pytest.raises(TokenizerRevisionError):
         tokenizer_revision("nessun-utente/nessun-repo")
+
+
+def test_write_threshold_search_names_the_file_after_the_model(
+    tmp_path: Path,
+) -> None:
+    rows = [SearchRow("simple", "en", 0.2, 0.5, 0.25, 1 / 3, 7)]
+    path = write_threshold_search(
+        rows, "validation", tmp_path, model=config.FINETUNED_NAME
+    )
+    assert path.name == "threshold_search_finetuned_validation.csv"
+    assert path.read_text(encoding="utf-8").splitlines()[1] == (
+        "simple,en,0.20,0.5000,0.2500,0.3333,7"
+    )

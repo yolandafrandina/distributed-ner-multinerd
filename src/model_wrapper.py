@@ -7,9 +7,12 @@ gli indici di parola non sarebbero più quelli di MultiNERD. ``label_names`` =
 codici MultiNERD, quindi l'output esce già in codici. Nessuno stato globale: il
 modello lo tiene chi chiama (un worker lo carica una volta per processo).
 
-La ricerca della baseline si lancia con ``uv run python -m src.model_wrapper``.
+La ricerca della baseline si lancia con ``uv run python -m src.model_wrapper``;
+la stessa ricerca sul modello fine-tuned (solo dizionario simple/en) con
+``--model finetuned --weights-dir <cartella>``.
 """
 
+import argparse
 import csv
 import random
 import time
@@ -328,6 +331,7 @@ def write_threshold_search(
     rows: Sequence[SearchRow],
     split: str = _BASELINE_SPLIT,
     reports_dir: Path = config.REPORTS_DIR,
+    model: str = config.BASELINE_NAME,
 ) -> Path:
     """Scrive il CSV della ricerca, nell'ordine delle righe, senza timestamp.
 
@@ -335,13 +339,14 @@ def write_threshold_search(
         rows: Righe da scrivere.
         split: Split valutato, usato nel nome del file.
         reports_dir: Cartella di destinazione (creata se manca).
+        model: Nome del modello, usato nel nome del file.
 
     Returns:
         Il percorso del CSV scritto.
     """
     reports_dir.mkdir(parents=True, exist_ok=True)
     path = reports_dir / config.THRESHOLD_SEARCH_FILE_TEMPLATE.format(
-        model=config.BASELINE_NAME, split=split
+        model=model, split=split
     )
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
@@ -361,36 +366,75 @@ def write_threshold_search(
     return path
 
 
-def main() -> None:
-    """Ricerca della baseline sul validation: stile × lingua × soglia."""
+def main(argv: Sequence[str] | None = None) -> None:
+    """Ricerca di soglia sul validation, per la baseline o per il fine-tuned.
+
+    La baseline cerca su stile × lingua × soglia; il fine-tuned usa solo il
+    dizionario ``config.LABEL_STYLE``/``config.LABEL_LANGUAGE`` (quello con cui
+    è stato addestrato), con la stessa griglia e lo stesso spareggio.
+
+    Args:
+        argv: Argomenti da riga di comando (None = ``sys.argv``).
+    """
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument(
+        "--model",
+        choices=(config.BASELINE_NAME, config.FINETUNED_NAME),
+        default=config.BASELINE_NAME,
+    )
+    parser.add_argument(
+        "--weights-dir", type=Path, default=config.TRAIN_PROFILES["full"].output_dir
+    )
+    parser.add_argument("--reports-dir", type=Path, default=config.REPORTS_DIR)
+    args = parser.parse_args(argv)
+    finetuned = args.model == config.FINETUNED_NAME
     random.seed(config.SEED)
     np.random.seed(config.SEED)
     torch.manual_seed(config.SEED)
-    # build_subsets costruisce anche il test, che non viene mai usato.
-    validation = build_subsets(load_splits(download_split_files()))[_BASELINE_SPLIT]
-    model = load_model()
+    # Il test split non si carica.
+    files = download_split_files()
+    splits = load_splits({_BASELINE_SPLIT: files[_BASELINE_SPLIT]})
+    validation = build_subsets(splits, names=(_BASELINE_SPLIT,))[_BASELINE_SPLIT]
+    extra: dict[str, str | int | float] = {}
+    if finetuned:
+        # Import locale: src.trainer importa load_model da questo modulo.
+        from src.trainer import load_finetuned, read_training_metadata, sha256_file
+
+        model = load_finetuned(args.weights_dir)
+        metadata = read_training_metadata(args.weights_dir)
+        extra = {
+            "weights_sha256": sha256_file(
+                args.weights_dir / config.TRAINABLE_WEIGHTS_FILE
+            ),
+            "profile": metadata["profile"],
+        }
+        combos = [(config.LABEL_STYLE, config.LABEL_LANGUAGE)]
+    else:
+        model = load_model()
+        combos = [
+            (s, lang) for s in config.LABEL_STYLES for lang in config.LABEL_LANGUAGES
+        ]
     tok_revision = tokenizer_revision()
     print(f"thread torch: {torch.get_num_threads()} | frasi: {len(validation)}")
     rows: list[SearchRow] = []
     results: dict[tuple[str, str, float], EvaluationResult] = {}
-    for style in config.LABEL_STYLES:
-        for language in config.LABEL_LANGUAGES:
-            combo, by_threshold, seconds = search_combination(
-                model, validation, style, language
-            )
-            rows.extend(combo)
-            for threshold, result in by_threshold.items():
-                results[(style, language, threshold)] = result
-            top = select_best(combo)
-            print(
-                f"{style}/{language}: predizione {seconds:.1f}s | migliore "
-                f"t={top.threshold:.2f} P={top.precision:.4f} "
-                f"R={top.recall:.4f} F1={top.f1:.4f}"
-            )
+    for style, language in combos:
+        combo, by_threshold, seconds = search_combination(
+            model, validation, style, language
+        )
+        rows.extend(combo)
+        for threshold, result in by_threshold.items():
+            results[(style, language, threshold)] = result
+        top = select_best(combo)
+        print(
+            f"{style}/{language}: predizione {seconds:.1f}s | migliore "
+            f"t={top.threshold:.2f} P={top.precision:.4f} "
+            f"R={top.recall:.4f} F1={top.f1:.4f}"
+        )
     best = select_best(rows)
     metrics = save_report(
         results[(best.style, best.language, best.threshold)],
-        model=config.BASELINE_NAME,
+        model=args.model,
         extra={
             "model_id": config.MODEL_ID,
             "model_revision": config.MODEL_REVISION,
@@ -400,9 +444,13 @@ def main() -> None:
             "threshold": best.threshold,
             "flat_ner": "true" if config.FLAT_NER else "false",
             "batch_size": config.PREDICTION_BATCH_SIZE,
+            **extra,
         },
+        reports_dir=args.reports_dir,
     )
-    search = write_threshold_search(rows)
+    search = write_threshold_search(
+        rows, reports_dir=args.reports_dir, model=args.model
+    )
     print(
         f"scelta: stile={best.style} lingua={best.language} "
         f"soglia={best.threshold} F1={best.f1:.4f}"

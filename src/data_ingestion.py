@@ -250,29 +250,40 @@ def build_subsets(
     sizes: Mapping[str, int] = config.SUBSET_SIZES,
     minimum: int = config.MIN_SENTENCES_PER_CLASS,
     seed: int = config.SEED,
+    names: Sequence[str] = ("train", "validation", "test"),
 ) -> dict[str, list[Sentence]]:
     """Costruisce i subset di train, validation e test.
 
     Il train usa il minimo per classe; validation e test sono casuali, per
     conservare la distribuzione reale. Ogni subset legge solo il proprio split.
 
+    Args:
+        splits: Split caricati con ``load_splits``.
+        sizes: Dimensione di ciascun subset.
+        minimum: Frasi minime per classe nel train.
+        seed: Seed della permutazione.
+        names: Subset da costruire; gli altri non vengono letti (chi non deve
+            toccare il test non lo carica e non lo chiede qui).
+
     Returns:
         Mappa nome dello split → frasi campionate.
     """
-    train = splits["train"]
-    class_sets = [
-        frozenset(s.label for s in tags_to_spans(tags)) for tags in train["ner_tags"]
-    ]
-    result = {
-        "train": _sentences(
+    result: dict[str, list[Sentence]] = {}
+    if "train" in names:
+        train = splits["train"]
+        class_sets = [
+            frozenset(s.label for s in tags_to_spans(tags))
+            for tags in train["ner_tags"]
+        ]
+        result["train"] = _sentences(
             splits,
             "train",
             sample_with_class_minimum(class_sets, sizes["train"], minimum, seed),
         )
-    }
     for name in ("validation", "test"):
-        indices = sample_random(len(splits[name]), sizes[name], seed)
-        result[name] = _sentences(splits, name, indices)
+        if name in names:
+            indices = sample_random(len(splits[name]), sizes[name], seed)
+            result[name] = _sentences(splits, name, indices)
     return result
 
 
@@ -281,12 +292,18 @@ def to_gliner_example(
 ) -> dict[str, Any]:
     """Converte una frase nel formato di training di gliner.
 
+    ``ner_labels`` fissa le etichette del prompt (tutte quelle del dizionario,
+    nell'ordine in cui ``model_wrapper.predict_scored`` le passa a gliner in
+    predizione): senza, gliner ne campionerebbe un sottoinsieme a ogni
+    esempio (gliner 0.2.30, data_processing/processor.py:352-356).
+
     Args:
         sentence: Frase con codici MultiNERD.
         label_names: Dizionario codice → nome in linguaggio naturale.
 
     Returns:
-        ``{"tokenized_text": [...], "ner": [[start, end, nome], ...]}``.
+        ``{"tokenized_text": [...], "ner": [[start, end, nome], ...],
+        "ner_labels": [nome, ...]}``.
 
     Raises:
         KeyError: Se un codice non è nel dizionario.
@@ -294,6 +311,7 @@ def to_gliner_example(
     return {
         "tokenized_text": list(sentence.tokens),
         "ner": [[s.start, s.end, label_names[s.label]] for s in sentence.spans],
+        "ner_labels": list(label_names.values()),
     }
 
 
