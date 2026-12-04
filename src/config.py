@@ -84,3 +84,11 @@ ENTITY_CLASSES: Final[tuple[str, ...]] = tuple(
     for tag in MULTINERD_TAGS
     if tag.startswith("B-") and tag[2:] not in EXCLUDED_CLASSES
 )
+
+# Valutazione. zero_division=0 rende esplicito ciò che "warn" farebbe in silenzio
+# (valori a 0, ma con UndefinedMetricWarning); 1 gonfierebbe le medie.
+EVAL_ZERO_DIVISION: Final[int] = 0
+# Un JSON per valutazione e un CSV di confronto per split: i nomi sono costruiti
+# in un solo punto, così scrittura e lettura non possono divergere.
+METRICS_FILE_TEMPLATE: Final[str] = "metrics_{model}_{split}.json"
+COMPARISON_FILE_TEMPLATE: Final[str] = "comparison_{split}.csv"
