@@ -92,3 +92,131 @@ EVAL_ZERO_DIVISION: Final[int] = 0
 # in un solo punto, così scrittura e lettura non possono divergere.
 METRICS_FILE_TEMPLATE: Final[str] = "metrics_{model}_{split}.json"
 COMPARISON_FILE_TEMPLATE: Final[str] = "comparison_{split}.csv"
+
+# Checkpoint GLiNER (F1) fissato per revisione: i pesi sono bloccati, il tokenizer
+# dell'encoder no (gliner non gli inoltra la revisione) e se ne registra la
+# revisione letta dalla cache nei report.
+MODEL_ID: Final[str] = "urchade/gliner_multi-v2.1"
+MODEL_REVISION: Final[str] = "443d26d654e0324125a96bebd8e796c14ff2efe6"
+BASELINE_NAME: Final[str] = "baseline"
+
+# Predizione: parametri del decoder di gliner e dimensione del batch. Il batch
+# cambia gli score di circa 1e-5 (padding): va tenuto fisso e registrato.
+FLAT_NER: Final[bool] = True
+MULTI_LABEL: Final[bool] = False
+PREDICTION_BATCH_SIZE: Final[int] = 8
+
+# Griglia delle soglie della baseline, scritta come letterali (nessuna somma di
+# float). Si predice una sola volta alla soglia minima e si filtra con score > t.
+THRESHOLD_GRID: Final[tuple[float, ...]] = (
+    0.20,
+    0.25,
+    0.30,
+    0.35,
+    0.40,
+    0.45,
+    0.50,
+    0.55,
+    0.60,
+    0.65,
+    0.70,
+    0.75,
+    0.80,
+)
+
+# Dizionari codice MultiNERD → prompt: LABEL_PROMPTS[stile][lingua]. Scritti prima
+# della misura e non più ritoccati. L'ordine di stili e lingue è quello dello
+# spareggio nella scelta della baseline.
+LABEL_STYLES: Final[tuple[str, ...]] = ("simple", "specified")
+LABEL_LANGUAGES: Final[tuple[str, ...]] = ("en", "it")
+LABEL_PROMPTS: Final[dict[str, dict[str, dict[str, str]]]] = {
+    "simple": {
+        "en": {
+            "PER": "person",
+            "ORG": "organization",
+            "LOC": "location",
+            "ANIM": "animal",
+            "CEL": "celestial body",
+            "DIS": "disease",
+            "EVE": "event",
+            "FOOD": "food",
+            "INST": "instrument",
+            "MEDIA": "media",
+            "MYTH": "mythological entity",
+            "PLANT": "plant",
+            "TIME": "time",
+            "VEHI": "vehicle",
+        },
+        "it": {
+            "PER": "persona",
+            "ORG": "organizzazione",
+            "LOC": "luogo",
+            "ANIM": "animale",
+            "CEL": "corpo celeste",
+            "DIS": "malattia",
+            "EVE": "evento",
+            "FOOD": "cibo",
+            "INST": "strumento",
+            "MEDIA": "media",
+            "MYTH": "entità mitologica",
+            "PLANT": "pianta",
+            "TIME": "tempo",
+            "VEHI": "veicolo",
+        },
+    },
+    "specified": {
+        "en": {
+            "PER": "person",
+            "ORG": (
+                "organization (company, institution, nationality, "
+                "political or religious group)"
+            ),
+            "LOC": "location (place, city, country, facility)",
+            "ANIM": "animal",
+            "CEL": "celestial body (planet, star, galaxy)",
+            "DIS": "disease",
+            "EVE": "event (war, battle, sport event)",
+            "FOOD": "food or drink",
+            "INST": "instrument or tool",
+            "MEDIA": (
+                "media title (film, book, song, album, magazine, "
+                "fictional character, language)"
+            ),
+            "MYTH": "mythological or religious figure",
+            "PLANT": "plant",
+            "TIME": "time period (era, century, year)",
+            "VEHI": "vehicle",
+        },
+        "it": {
+            "PER": "persona",
+            "ORG": (
+                "organizzazione (azienda, istituzione, nazionalità, "
+                "gruppo politico o religioso)"
+            ),
+            "LOC": "luogo (località, città, paese, struttura)",
+            "ANIM": "animale",
+            "CEL": "corpo celeste (pianeta, stella, galassia)",
+            "DIS": "malattia",
+            "EVE": "evento (guerra, battaglia, evento sportivo)",
+            "FOOD": "cibo o bevanda",
+            "INST": "strumento o attrezzo",
+            "MEDIA": (
+                "titolo di opera (film, libro, canzone, album, rivista, "
+                "personaggio di finzione, lingua)"
+            ),
+            "MYTH": "figura mitologica o religiosa",
+            "PLANT": "pianta",
+            "TIME": "periodo di tempo (epoca, secolo, anno)",
+            "VEHI": "veicolo",
+        },
+    },
+}
+
+# Report della ricerca: un CSV per modello e split, costruito in un solo punto.
+THRESHOLD_SEARCH_FILE_TEMPLATE: Final[str] = "threshold_search_{model}_{split}.csv"
+
+# Combinazione scelta dalla ricerca della baseline (python -m src.model_wrapper).
+# F7 usa gli stessi dizionari.
+LABEL_STYLE: Final[str] = "simple"
+LABEL_LANGUAGE: Final[str] = "en"
+BASELINE_THRESHOLD: Final[float] = 0.75

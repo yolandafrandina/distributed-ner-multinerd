@@ -51,3 +51,10 @@ def test_entity_classes() -> None:
     assert len(config.ENTITY_CLASSES) == 14
     assert "BIO" not in config.ENTITY_CLASSES
     assert config.ENTITY_CLASSES[:3] == ("PER", "ORG", "LOC")
+
+
+def test_baseline_choice_is_valid() -> None:
+    assert config.LABEL_STYLE in config.LABEL_PROMPTS
+    assert config.LABEL_LANGUAGE in config.LABEL_PROMPTS[config.LABEL_STYLE]
+    assert config.BASELINE_THRESHOLD in config.THRESHOLD_GRID
+    assert config.BASELINE_NAME == "baseline"
