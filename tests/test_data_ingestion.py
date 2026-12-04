@@ -166,10 +166,29 @@ def test_to_gliner_example_format() -> None:
     assert to_gliner_example(sentence, names) == {
         "tokenized_text": ["Mario", "Rossi", "a", "Roma"],
         "ner": [[0, 1, "persona"], [3, 3, "luogo"]],
+        "ner_labels": ["persona", "luogo"],
     }
+
+
+def test_to_gliner_example_fixes_all_labels_in_prediction_order() -> None:
+    prompts = config.LABEL_PROMPTS["simple"]["en"]
+    sentence = Sentence("train", 0, ("Roma",), (Span(0, 0, "LOC"),))
+    example = to_gliner_example(sentence, prompts)
+    assert example["ner_labels"] == [prompts[c] for c in config.ENTITY_CLASSES]
+    assert len(example["ner_labels"]) == 14
 
 
 def test_to_gliner_example_missing_label() -> None:
     sentence = Sentence("train", 0, ("Roma",), (Span(0, 0, "LOC"),))
     with pytest.raises(KeyError):
         to_gliner_example(sentence, {"PER": "persona"})
+
+
+def test_build_subsets_reads_only_requested_splits(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    files = {k: v for k, v in FILES.items() if k != "test"}
+    splits = load_splits(files, cache_dir=tmp_path_factory.mktemp("c"))
+    subsets = build_subsets(splits, SIZES, MINIMUM, 42, names=("train", "validation"))
+    assert list(subsets) == ["train", "validation"]
+    assert [len(s) for s in subsets.values()] == [12, 5]
