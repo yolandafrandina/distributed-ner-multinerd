@@ -6,6 +6,7 @@ garantire la riproducibilità (requisito R6). L'import non ha effetti
 collaterali: le cartelle non vengono create.
 """
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
@@ -220,3 +221,71 @@ THRESHOLD_SEARCH_FILE_TEMPLATE: Final[str] = "threshold_search_{model}_{split}.c
 LABEL_STYLE: Final[str] = "simple"
 LABEL_LANGUAGE: Final[str] = "en"
 BASELINE_THRESHOLD: Final[float] = 0.75
+
+# --- Training (F7) ---------------------------------------------------------
+# Iperparametri passati a ``GLiNER.create_training_args`` (gliner 0.2.30,
+# model.py:2544). Tutti espliciti, così un default di gliner non prende mai il
+# posto di un valore scelto qui.
+
+# Il gruppo "encoder" dell'ottimizzatore contiene solo ``projection`` (l'encoder
+# di testo è congelato): learning_rate e others_lr coincidono. 5e-5 è il default
+# di create_training_args e il lr_others del training originale (gliner_config.json).
+LEARNING_RATE: Final[float] = 5e-5
+OTHERS_LEARNING_RATE: Final[float] = 5e-5
+# Default di create_training_args.
+WEIGHT_DECAY: Final[float] = 0.01
+OTHERS_WEIGHT_DECAY: Final[float] = 0.01
+# Default di create_training_args (nel training originale: 3000 passi su 30000).
+# warmup_ratio vale solo con warmup_steps == 0 (training/trainer.py:121).
+LR_SCHEDULER_TYPE: Final[str] = "linear"
+WARMUP_RATIO: Final[float] = 0.1
+WARMUP_STEPS: Final[int] = 0
+OPTIMIZER: Final[str] = "adamw_torch"  # default di gliner TrainingArguments
+MAX_GRAD_NORM: Final[float] = 1.0  # default di create_training_args
+TRAIN_BATCH_SIZE: Final[int] = 8  # default di create_training_args
+EVAL_BATCH_SIZE: Final[int] = 8  # default di create_training_args
+# -1 è obbligatorio: il default di gliner (10000) prevarrebbe sulle epoche.
+MAX_STEPS: Final[int] = -1
+# Con negatives 1.0 nessun masking ha effetto; "none" non consuma numeri casuali.
+MASKING: Final[str] = "none"
+NEGATIVES: Final[float] = 1.0
+# Focal con alpha -1 e gamma 0 equivale alla BCE; reduction "sum" come gliner.
+LOSS_TYPE: Final[str] = "focal"
+FOCAL_LOSS_ALPHA: Final[float] = -1.0
+FOCAL_LOSS_GAMMA: Final[float] = 0.0
+LOSS_REDUCTION: Final[str] = "sum"
+FP16: Final[bool] = False
+BF16: Final[bool] = False
+DATALOADER_NUM_WORKERS: Final[int] = 0
+DATA_SEED: Final[int] = SEED
+SAVE_STRATEGY: Final[str] = "no"  # nessun checkpoint intermedio
+EVAL_STRATEGY: Final[str] = "epoch"
+# loss di validation prima del training (epoca 0); campo di transformers
+# training_args.py:1113, usato in trainer.py:1638-1639.
+EVAL_ON_START: Final[bool] = True
+LOGGING_STRATEGY: Final[str] = "epoch"
+REPORT_TO: Final[str] = "none"
+
+
+@dataclass(frozen=True)
+class TrainProfile:
+    """Profilo di training: dimensione del train, epoche e cartella dei pesi."""
+
+    n_train_sentences: int
+    epochs: int
+    output_dir: Path
+
+
+# Il validation è lo stesso (le 500 frasi campionate) in tutti i profili.
+TRAIN_PROFILES: Final[dict[str, TrainProfile]] = {
+    "full": TrainProfile(SUBSET_SIZES["train"], 3, MODELS_DIR / "full"),
+    "reduced": TrainProfile(400, 1, MODELS_DIR / "reduced"),
+}
+
+TRAINABLE_WEIGHTS_FILE: Final[str] = "trainable_weights.safetensors"
+TRAINING_METADATA_FILE: Final[str] = "training_metadata.json"
+TRAINING_REPORT_TEMPLATE: Final[str] = "training_{profile}.json"
+FINETUNED_NAME: Final[str] = "finetuned"
+# Pesi della Release: URL e SHA-256 si aggiungono dopo la pubblicazione.
+WEIGHTS_URL: Final[str | None] = None
+WEIGHTS_SHA256: Final[str | None] = None
