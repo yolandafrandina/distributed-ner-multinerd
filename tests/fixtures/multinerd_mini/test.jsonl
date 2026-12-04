@@ -1,0 +1,12 @@
+{"tokens": ["Oggi", "Marco", "cena0", "a", "Napoli"], "ner_tags": [0, 1, 0, 0, 5], "lang": "it"}
+{"tokens": ["Oggi", "Marco", "cena1", "a", "Napoli"], "ner_tags": [0, 1, 0, 0, 5], "lang": "it"}
+{"tokens": ["Oggi", "Marco", "cena2", "a", "Napoli"], "ner_tags": [0, 1, 0, 0, 5], "lang": "it"}
+{"tokens": ["Oggi", "Marco", "cena3", "a", "Napoli"], "ner_tags": [0, 1, 0, 0, 5], "lang": "it"}
+{"tokens": ["Oggi", "Marco", "cena4", "a", "Napoli"], "ner_tags": [0, 1, 0, 0, 5], "lang": "it"}
+{"tokens": ["Oggi", "Marco", "cena5", "a", "Napoli"], "ner_tags": [0, 1, 0, 0, 5], "lang": "it"}
+{"tokens": ["Silenzio", "totale0"], "ner_tags": [0, 0], "lang": "it"}
+{"tokens": ["Silenzio", "totale1"], "ner_tags": [0, 0], "lang": "it"}
+{"tokens": ["Silenzio", "totale2"], "ner_tags": [0, 0], "lang": "it"}
+{"tokens": ["La", "Apple", "e", "Google", "competono0"], "ner_tags": [0, 3, 0, 3, 0], "lang": "it"}
+{"tokens": ["La", "Apple", "e", "Google", "competono1"], "ner_tags": [0, 3, 0, 3, 0], "lang": "it"}
+{"tokens": ["La", "Apple", "e", "Google", "competono2"], "ner_tags": [0, 3, 0, 3, 0], "lang": "it"}
