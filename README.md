@@ -1,8 +1,7 @@
 # distributed-ner-multinerd
 
-Elaborato di Intelligenza Artificiale Scalabile che prevede il r iconoscimento di entità (NER) sul dataset MultiNERD con
+Sistema che prevede il riconoscimento di entità (NER) sul dataset MultiNERD con
 GLiNER, effettuato in modo distribuito.
-Stato: in sviluppo.
 
 ## Requisiti
 
