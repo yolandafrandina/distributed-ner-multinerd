@@ -214,3 +214,9 @@ LABEL_PROMPTS: Final[dict[str, dict[str, dict[str, str]]]] = {
 
 # Report della ricerca: un CSV per modello e split, costruito in un solo punto.
 THRESHOLD_SEARCH_FILE_TEMPLATE: Final[str] = "threshold_search_{model}_{split}.csv"
+
+# Combinazione scelta dalla ricerca della baseline (python -m src.model_wrapper).
+# F7 usa gli stessi dizionari.
+LABEL_STYLE: Final[str] = "simple"
+LABEL_LANGUAGE: Final[str] = "en"
+BASELINE_THRESHOLD: Final[float] = 0.75
