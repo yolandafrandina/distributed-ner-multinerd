@@ -13,6 +13,7 @@ import math
 import os
 import platform
 import random
+import shutil
 import tempfile
 import urllib.request
 from collections.abc import Mapping, Sequence
@@ -390,18 +391,43 @@ def download_weights(url: str, dest: Path, sha256: str) -> Path:
 
 
 def download_release_weights(dest_dir: Path) -> Path:
-    """Scarica i pesi della Release configurata in ``config``.
+    """Scarica pesi e metadati della Release configurati in ``config``.
+
+    I due file passano da una cartella di appoggio dentro ``dest_dir`` e vengono
+    spostati solo quando entrambi sono scaricati e verificati: se uno fallisce,
+    in ``dest_dir`` non ne resta nessuno.
+
+    Args:
+        dest_dir: Cartella di destinazione, creata se manca.
+
+    Returns:
+        Il percorso dei pesi; la cartella ``dest_dir`` si carica con
+        ``load_finetuned``.
 
     Raises:
-        ReleaseNotConfiguredError: URL o SHA-256 ancora a ``None``.
+        ReleaseNotConfiguredError: Un URL o uno SHA-256 è ancora ``None``.
+        DownloadIntegrityError: Lo SHA-256 di un file non coincide.
     """
-    if config.WEIGHTS_URL is None or config.WEIGHTS_SHA256 is None:
+    weights_url, weights_sha = config.WEIGHTS_URL, config.WEIGHTS_SHA256
+    meta_url, meta_sha = config.METADATA_URL, config.METADATA_SHA256
+    if weights_url is None or weights_sha is None:
         raise ReleaseNotConfiguredError("WEIGHTS_URL e WEIGHTS_SHA256 non impostati")
-    return download_weights(
-        config.WEIGHTS_URL,
-        dest_dir / config.TRAINABLE_WEIGHTS_FILE,
-        config.WEIGHTS_SHA256,
+    if meta_url is None or meta_sha is None:
+        raise ReleaseNotConfiguredError("METADATA_URL e METADATA_SHA256 non impostati")
+    files = (
+        (config.TRAINABLE_WEIGHTS_FILE, weights_url, weights_sha),
+        (config.TRAINING_METADATA_FILE, meta_url, meta_sha),
     )
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(dir=dest_dir, prefix=".download-"))
+    try:
+        for name, url, sha in files:
+            download_weights(url, staging / name, sha)
+        for name, _, _ in files:
+            os.replace(staging / name, dest_dir / name)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return dest_dir / config.TRAINABLE_WEIGHTS_FILE
 
 
 def run_profile(
