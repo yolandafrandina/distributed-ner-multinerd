@@ -15,3 +15,7 @@ Rigenerazione (PowerShell, dalla root):
     uv run python -m src.model_wrapper --model finetuned
 
 I tempi (`benchmark_*`) variano con la macchina; le metriche sono deterministiche.
+
+`figures/` non è una copia di `reports/`: è generata dai file di questa cartella con
+
+    uv run --group plots python -m src.plots
