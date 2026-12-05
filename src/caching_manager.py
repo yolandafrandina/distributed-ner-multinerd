@@ -262,7 +262,7 @@ def predict_cached(
     ``os.replace`` con destinazione aperta su Windows non si gestisce.
 
     Args:
-        sentences: Frasi da predire (mai quelle del test).
+        sentences: Frasi da predire.
         label_prompts: Dizionario codice → prompt.
         model_spec: Modello da caricare nei worker.
         threshold: Soglia di predizione (default ``config.BASE_THRESHOLD``).

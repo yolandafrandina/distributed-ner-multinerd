@@ -12,6 +12,8 @@ script che usa ``predict_parallel`` deve stare sotto ``if __name__ == "__main__"
 
 import math
 import multiprocessing
+import os
+import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -64,12 +66,41 @@ class ModelSpec:
             EngineParameterError: ``kind`` sconosciuto, o ``weights_dir`` presente
                 per la baseline o assente per il fine-tuned.
         """
-        if self.kind not in ("baseline", "finetuned"):
+        if self.kind not in config.MODEL_NAMES:
             raise EngineParameterError(f"kind sconosciuto: {self.kind!r}")
-        if (self.kind == "finetuned") != (self.weights_dir is not None):
+        if (self.kind == config.FINETUNED_NAME) != (self.weights_dir is not None):
             raise EngineParameterError(
                 "weights_dir è obbligatoria per il fine-tuned e vietata per la baseline"
             )
+
+
+@dataclass(frozen=True)
+class ShardStats:
+    """Statistiche di uno shard: intervallo, processo e tempo di predizione.
+
+    Attributes:
+        shard: Posizione dello shard (0-based).
+        start: Prima frase dello shard (indice nella lista in input).
+        stop: Fine esclusa dello shard.
+        pid: Processo worker che lo ha predetto.
+        predict_seconds: Secondi di ``predict_scored`` (``perf_counter``),
+            senza avvio del worker né caricamento del modello.
+    """
+
+    shard: int
+    start: int
+    stop: int
+    pid: int
+    predict_seconds: float
+
+
+@dataclass(frozen=True)
+class _ShardResult:
+    """Ciò che un worker restituisce per uno shard (picklabile)."""
+
+    predictions: Predictions
+    pid: int
+    predict_seconds: float
 
 
 # Modello del processo worker. Lo valorizza solo ``_init_worker``, una volta per
@@ -181,14 +212,14 @@ def _init_worker(spec: ModelSpec) -> None:
 
 def _predict_shard(
     task: tuple[Sequence[Sentence], Mapping[str, str], float, int],
-) -> Predictions:
+) -> _ShardResult:
     """Predice uno shard con il modello del worker.
 
     Args:
         task: Frasi dello shard, dizionario dei prompt, soglia e ``batch_size``.
 
     Returns:
-        L'output di ``predict_scored`` sullo shard.
+        L'output di ``predict_scored`` sullo shard, con pid e tempo del worker.
 
     Raises:
         RuntimeError: Chiamata in un processo senza ``_init_worker``.
@@ -196,16 +227,18 @@ def _predict_shard(
     if _MODEL is None:
         raise RuntimeError("modello non caricato: manca _init_worker")
     sentences, label_prompts, threshold, batch_size = task
-    return predict_scored(
+    started = time.perf_counter()
+    predictions = predict_scored(
         _MODEL,
         sentences,
         label_prompts,
         threshold=threshold,
         batch_size=batch_size,
     )
+    return _ShardResult(predictions, os.getpid(), time.perf_counter() - started)
 
 
-def predict_parallel(
+def predict_parallel_with_stats(
     sentences: Sequence[Sentence],
     label_prompts: Mapping[str, str],
     model_spec: ModelSpec,
@@ -213,8 +246,11 @@ def predict_parallel(
     threshold: float,
     batch_size: int = config.PREDICTION_BATCH_SIZE,
     num_workers: int = config.NUM_WORKERS,
-) -> Predictions:
-    """Come ``predict_scored``, su più processi: stesso input, stesso output.
+) -> tuple[Predictions, list[ShardStats]]:
+    """Come ``predict_parallel``, con le statistiche di ogni shard.
+
+    È l'unico percorso di codice del motore: ``predict_parallel`` lo chiama e
+    scarta le statistiche.
 
     Anche con 1 worker si usa il pool, per avere lo stesso percorso di codice.
     Il pool è un ``ProcessPoolExecutor`` e non un ``multiprocessing.Pool``: se
@@ -223,7 +259,7 @@ def predict_parallel(
     l'executor marca il pool rotto (concurrent/futures/process.py:240-243).
 
     Args:
-        sentences: Frasi da predire (mai quelle del test).
+        sentences: Frasi da predire.
         label_prompts: Dizionario codice → prompt.
         model_spec: Modello da caricare in ogni worker.
         threshold: Soglia di gliner (confronto stretto).
@@ -231,7 +267,8 @@ def predict_parallel(
         num_workers: Worker, tra 1 e ``config.MAX_WORKERS``.
 
     Returns:
-        Mappa ``Sentence.index`` → span, nell'ordine di ``sentences``.
+        Le predizioni (``Sentence.index`` → span, nell'ordine di ``sentences``)
+        e una ``ShardStats`` per shard, nell'ordine degli shard.
 
     Raises:
         EngineParameterError: ``num_workers`` o ``batch_size`` non validi.
@@ -253,7 +290,7 @@ def predict_parallel(
     if weights_dir is not None and not weights_dir.is_dir():
         raise FileNotFoundError(f"{weights_dir}: cartella assente")
     if not bounds:
-        return {}
+        return {}, []
     tasks = [
         (sentences[start:end], label_prompts, threshold, batch_size)
         for start, end in bounds
@@ -266,7 +303,7 @@ def predict_parallel(
             initializer=_init_worker,
             initargs=(model_spec,),
         ) as executor:
-            results = list(executor.map(_predict_shard, tasks))
+            outputs = list(executor.map(_predict_shard, tasks))
     except BrokenProcessPool as exc:
         raise WorkerCrashError(
             "un worker è terminato in modo anomalo (cause possibili: caricamento "
@@ -274,4 +311,45 @@ def predict_parallel(
             "log del worker su stderr. "
             f"Modello: {model_spec.kind}, weights_dir: {model_spec.weights_dir}"
         ) from exc
-    return merge_shards(sentences, bounds, results)
+    merged = merge_shards(sentences, bounds, [o.predictions for o in outputs])
+    stats = [
+        ShardStats(k, start, stop, o.pid, o.predict_seconds)
+        for k, ((start, stop), o) in enumerate(zip(bounds, outputs, strict=True))
+    ]
+    return merged, stats
+
+
+def predict_parallel(
+    sentences: Sequence[Sentence],
+    label_prompts: Mapping[str, str],
+    model_spec: ModelSpec,
+    *,
+    threshold: float,
+    batch_size: int = config.PREDICTION_BATCH_SIZE,
+    num_workers: int = config.NUM_WORKERS,
+) -> Predictions:
+    """Predice su più processi, come ``predict_scored``: stesso input, stesso output.
+
+    Wrapper di ``predict_parallel_with_stats`` che scarta le statistiche; gli
+    argomenti e le eccezioni sono gli stessi.
+
+    Args:
+        sentences: Frasi da predire.
+        label_prompts: Dizionario codice → prompt.
+        model_spec: Modello da caricare in ogni worker.
+        threshold: Soglia di gliner (confronto stretto).
+        batch_size: Frasi per batch; deve restare fisso per avere score identici.
+        num_workers: Worker, tra 1 e ``config.MAX_WORKERS``.
+
+    Returns:
+        Mappa ``Sentence.index`` → span, nell'ordine di ``sentences``.
+    """
+    predictions, _ = predict_parallel_with_stats(
+        sentences,
+        label_prompts,
+        model_spec,
+        threshold=threshold,
+        batch_size=batch_size,
+        num_workers=num_workers,
+    )
+    return predictions

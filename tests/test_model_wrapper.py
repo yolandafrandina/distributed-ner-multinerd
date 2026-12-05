@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from conftest import SharedModel
 from gliner import GLiNER
 from huggingface_hub import constants
 
@@ -19,7 +20,6 @@ from src.model_wrapper import (
     SearchRow,
     TokenizerRevisionError,
     filter_by_threshold,
-    load_model,
     predict_scored,
     search_combination,
     select_best,
@@ -41,8 +41,8 @@ HAND_WRITTEN = [
 
 
 @pytest.fixture(scope="module")
-def model() -> GLiNER:
-    return load_model(local_files_only=True)
+def model(shared_model: SharedModel) -> GLiNER:
+    return shared_model.get()
 
 
 @pytest.fixture(scope="module")

@@ -1,38 +1,38 @@
 """Test di src.multiprocess_engine (checkpoint reale in cache, solo validation)."""
 
 import gc
+import os
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args, get_type_hints
 
 import pytest
 import torch
+from conftest import SharedModel
 from gliner import GLiNER
 
 from src import config, multiprocess_engine
 from src.data_ingestion import Sentence
 from src.evaluator import AlignmentError
-from src.model_wrapper import (
-    LabelPromptError,
-    ScoredSpan,
-    predict_scored,
-)
+from src.model_wrapper import LabelPromptError, ScoredSpan
 from src.multiprocess_engine import (
     EngineParameterError,
     ModelSpec,
+    ShardStats,
     WorkerCrashError,
     merge_shards,
     predict_parallel,
+    predict_parallel_with_stats,
     shard_bounds,
 )
 from src.trainer import load_finetuned
 
 PROMPTS = config.LABEL_PROMPTS[config.LABEL_STYLE][config.LABEL_LANGUAGE]
-THRESHOLD = 0.20
+THRESHOLD = config.BASE_THRESHOLD
 N_SENTENCES = 37  # 5 batch da 8, l'ultimo parziale
 WEIGHTS_DIR = config.TRAIN_PROFILES["full"].output_dir
 FAILURE_TIMEOUT_SECONDS = 120
@@ -233,25 +233,23 @@ def test_model_spec_inconsistent_raises(kind: Any, weights_dir: Path | None) -> 
 # --- con il modello ---
 
 
-def _reference(
-    loader: Callable[[], GLiNER], sentences: list[Sentence]
-) -> dict[int, list[ScoredSpan]]:
-    """Predizione in-process a 1 thread; libera il modello prima dei worker."""
-    previous = torch.get_num_threads()
-    torch.set_num_threads(1)
-    try:
-        model = loader()
-        result = predict_scored(model, sentences, PROMPTS, threshold=THRESHOLD)
-    finally:
-        torch.set_num_threads(previous)
-    del model
-    gc.collect()
-    return result
+@pytest.fixture(scope="module", autouse=True)
+def release_shared_model(shared_model: SharedModel) -> None:
+    """Libera il modello condiviso: i worker occupano circa 3,6 GiB ciascuno."""
+    shared_model.stop_keeping()
 
 
 @pytest.fixture(scope="module")
-def finetuned_reference(validation37: list[Sentence]) -> dict[int, list[ScoredSpan]]:
-    return _reference(lambda: load_finetuned(WEIGHTS_DIR), validation37)
+def finetuned_reference(
+    validation37: list[Sentence],
+    reference_predictions: Callable[[GLiNER, Sequence[Sentence]], dict],
+) -> dict[int, list[ScoredSpan]]:
+    model = load_finetuned(WEIGHTS_DIR)
+    try:
+        return reference_predictions(model, validation37)
+    finally:
+        del model
+        gc.collect()
 
 
 def test_fixture_has_non_increasing_indices_and_spans(
@@ -269,15 +267,27 @@ def test_baseline_matches_in_process_reference(
     baseline_reference: dict[int, list[ScoredSpan]],
     num_workers: int,
 ) -> None:
-    result = predict_parallel(
+    result, stats = predict_parallel_with_stats(
         validation37,
         PROMPTS,
-        ModelSpec("baseline"),
+        ModelSpec(config.BASELINE_NAME),
         threshold=THRESHOLD,
         num_workers=num_workers,
     )
     assert result == baseline_reference
     assert list(result) == [s.index for s in validation37]
+    # 37 frasi = 5 batch: con 1, 2 o 4 worker ci sono tanti shard quanti worker
+    assert len(stats) == num_workers
+    assert all(isinstance(s, ShardStats) for s in stats)
+    assert [s.shard for s in stats] == list(range(num_workers))
+    bounds = shard_bounds(N_SENTENCES, num_workers)
+    assert [(s.start, s.stop) for s in stats] == bounds
+    assert stats[0].start == 0
+    assert stats[-1].stop == N_SENTENCES
+    assert all(a.stop == b.start for a, b in zip(stats, stats[1:], strict=False))
+    assert len({s.pid for s in stats}) == num_workers
+    assert os.getpid() not in {s.pid for s in stats}
+    assert all(s.predict_seconds > 0 for s in stats)
 
 
 def test_finetuned_matches_in_process_reference(
@@ -326,3 +336,8 @@ def test_worker_threads_come_from_config(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(multiprocess_engine, "_MODEL", None)
     multiprocess_engine._init_worker(ModelSpec("baseline"))
     assert calls == [3]
+
+
+def test_model_spec_kinds_are_the_config_model_names() -> None:
+    kinds = get_args(get_type_hints(ModelSpec)["kind"])
+    assert kinds == config.MODEL_NAMES
