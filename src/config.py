@@ -16,6 +16,9 @@ PROJECT_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 CACHE_DIR: Final[Path] = PROJECT_ROOT / "cache"
 MODELS_DIR: Final[Path] = PROJECT_ROOT / "models"
 REPORTS_DIR: Final[Path] = PROJECT_ROOT / "reports"
+# Snapshot versionato dei risultati (F8.1): unica fonte dei grafici.
+RESULTS_DIR: Final[Path] = PROJECT_ROOT / "results"
+FIGURES_DIR: Final[Path] = RESULTS_DIR / "figures"
 
 # Encoder di base del checkpoint GLiNER scelto in F1 (urchade/gliner_multi-v2.1).
 # Deve coincidere con il campo "model_name" di gliner_config.json del checkpoint:
@@ -348,3 +351,22 @@ BENCHMARK_MACHINE_FILE: Final[str] = "benchmark_machine.json"
 BENCHMARK_RUNS_FILE_TEMPLATE: Final[str] = "benchmark_{name}_runs.csv"
 BENCHMARK_SUMMARY_FILE_TEMPLATE: Final[str] = "benchmark_{name}_summary.csv"
 BENCHMARK_SHARDS_FILE: Final[str] = "benchmark_speedup_shards.csv"
+
+
+# Grafici (F8.1, src/plots.py): nomi dei PNG e parametri di rendering. Le
+# dimensioni sono in pollici; dpi e figsize fissi rendono i PNG riproducibili.
+PLOT_F1_FILE: Final[str] = "f1_per_classe.png"
+PLOT_SPEEDUP_FILE: Final[str] = "speedup.png"
+PLOT_THROUGHPUT_FILE: Final[str] = "throughput_batch.png"
+PLOT_DPI: Final[int] = 150
+PLOT_F1_FIGSIZE: Final[tuple[float, float]] = (6.5, 6.0)
+PLOT_SPEEDUP_FIGSIZE: Final[tuple[float, float]] = (6.5, 4.2)
+PLOT_THROUGHPUT_FIGSIZE: Final[tuple[float, float]] = (6.5, 4.0)
+PLOT_FONT_FAMILY: Final[str] = "DejaVu Sans"
+PLOT_FONT_SIZE: Final[float] = 9.5
+PLOT_TITLE_SIZE: Final[float] = 11.0
+PLOT_COLOR_BASELINE: Final[str] = "#8c8c8c"
+PLOT_COLOR_FINETUNED: Final[str] = "#1f5fa8"
+PLOT_COLOR_TOTAL: Final[str] = "#2a7f7f"
+PLOT_COLOR_PREDICT: Final[str] = "#e08a1e"
+PLOT_COLOR_HIGHLIGHT: Final[str] = "#c0392b"
