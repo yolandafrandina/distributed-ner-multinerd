@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -335,18 +336,60 @@ def test_download_release_weights_requires_configuration(
         download_release_weights(tmp_path)
 
 
-def test_download_release_weights_uses_config(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def _configure_release(
+    monkeypatch: pytest.MonkeyPatch, saved: Path, *, metadata_sha: str | None = None
 ) -> None:
-    source = tmp_path / "source.bin"
-    source.write_bytes(b"release")
-    monkeypatch.setattr(config, "WEIGHTS_URL", source.as_uri())
-    monkeypatch.setattr(config, "WEIGHTS_SHA256", sha256_file(source))
-    path = download_release_weights(tmp_path / "dest")
-    assert path == tmp_path / "dest" / config.TRAINABLE_WEIGHTS_FILE
-    assert path.read_bytes() == b"release"
+    weights = saved / config.TRAINABLE_WEIGHTS_FILE
+    meta = saved / config.TRAINING_METADATA_FILE
+    monkeypatch.setattr(config, "WEIGHTS_URL", weights.as_uri())
+    monkeypatch.setattr(config, "WEIGHTS_SHA256", sha256_file(weights))
+    monkeypatch.setattr(config, "METADATA_URL", meta.as_uri())
+    monkeypatch.setattr(config, "METADATA_SHA256", metadata_sha or sha256_file(meta))
 
 
+def test_download_release_weights_gives_a_loadable_folder(
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: TrainOutcome,
+    saved: Path,
+    validation: list[Sentence],
+    tmp_path: Path,
+) -> None:
+    _configure_release(monkeypatch, saved)
+    dest = tmp_path / "dest"
+    path = download_release_weights(dest)
+    assert path == dest / config.TRAINABLE_WEIGHTS_FILE
+    assert sorted(p.name for p in dest.iterdir()) == sorted(
+        [config.TRAINABLE_WEIGHTS_FILE, config.TRAINING_METADATA_FILE]
+    )
+    for name in (config.TRAINABLE_WEIGHTS_FILE, config.TRAINING_METADATA_FILE):
+        assert (dest / name).read_bytes() == (saved / name).read_bytes()
+    kwargs = {"threshold": 0.20, "batch_size": config.PREDICTION_BATCH_SIZE}
+    expected = predict_scored(outcome.model, validation, PROMPTS, **kwargs)
+    loaded = load_finetuned(dest, local_files_only=True)
+    assert predict_scored(loaded, validation, PROMPTS, **kwargs) == expected
+
+
+def test_download_release_weights_wrong_metadata_sha_leaves_nothing(
+    monkeypatch: pytest.MonkeyPatch, saved: Path, tmp_path: Path
+) -> None:
+    _configure_release(monkeypatch, saved, metadata_sha="0" * 64)
+    dest = tmp_path / "dest"
+    with pytest.raises(DownloadIntegrityError):
+        download_release_weights(dest)
+    assert list(dest.iterdir()) == []
+
+
+@pytest.mark.parametrize("missing", ["WEIGHTS_URL", "METADATA_SHA256"])
+def test_download_release_weights_requires_every_constant(
+    monkeypatch: pytest.MonkeyPatch, saved: Path, tmp_path: Path, missing: str
+) -> None:
+    _configure_release(monkeypatch, saved)
+    monkeypatch.setattr(config, missing, None)
+    with pytest.raises(ReleaseNotConfiguredError):
+        download_release_weights(tmp_path)
+
+
+PYPI_REGISTRY = "https://pypi.org/simple"
 NOTEBOOK = config.PROJECT_ROOT / "notebooks" / "colab_training.ipynb"
 
 
@@ -357,8 +400,19 @@ def test_notebook_is_clean_and_has_the_commands() -> None:
     assert code
     assert all(c["outputs"] == [] and c["execution_count"] is None for c in code)
     sources = "\n".join("".join(c["source"]) for c in code)
-    assert "PYTHONHASHSEED=0 python main.py train --profile full" in sources
+    venv_python = "/content/py311/bin/python"
+    assert f"PYTHONHASHSEED=0 {venv_python} main.py train --profile full" in sources
+    assert "uv venv /content/py311 --python 3.11" in sources
+    assert f"uv pip install --python {venv_python} -r" in sources
     assert "--no-emit-package torch" in sources
+    # torch si installa a parte; la versione si legge dal lock, mai letterale.
+    assert f"uv pip install --python {venv_python} torch=={{TORCH_VERSION}}" in sources
+    assert "tomllib" not in sources
+    assert '"reports/training_full.json"' in sources
+    markdown = "\n".join(
+        "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "markdown"
+    )
+    assert "Non salvare il notebook su GitHub da Colab" in markdown
     assert "--no-emit-project" in sources
     url = re.search(r'^REPO_URL = "([^"]+)"$', sources, re.MULTILINE)
     assert url is not None
@@ -366,3 +420,21 @@ def test_notebook_is_clean_and_has_the_commands() -> None:
     assert url.group(1).endswith(".git")
     assert re.search(r"^COMMIT = ", sources, re.MULTILINE)
     assert "torch.cuda.is_available()" in sources
+
+
+def test_notebook_torch_version_matches_the_lock() -> None:
+    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    config_cell = next(
+        "".join(c["source"])
+        for c in notebook["cells"]
+        if c["cell_type"] == "code" and "REPO_URL = " in "".join(c["source"])
+    )
+    found = re.search(r'^TORCH_VERSION = "([^"]+)"', config_cell, re.M)
+    assert found is not None
+    lock = tomllib.loads((config.PROJECT_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    versions = {
+        p["version"]
+        for p in lock["package"]
+        if p["name"] == "torch" and p["source"].get("registry") == PYPI_REGISTRY
+    }
+    assert versions == {found.group(1)}

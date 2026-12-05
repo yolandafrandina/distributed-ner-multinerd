@@ -1,5 +1,6 @@
 """Test di src.config."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -58,3 +59,36 @@ def test_baseline_choice_is_valid() -> None:
     assert config.LABEL_LANGUAGE in config.LABEL_PROMPTS[config.LABEL_STYLE]
     assert config.BASELINE_THRESHOLD in config.THRESHOLD_GRID
     assert config.BASELINE_NAME == "baseline"
+
+
+RELEASE_PREFIX = (
+    "https://github.com/yolandafrandina/distributed-ner-multinerd/releases/download/"
+)
+
+
+def test_finetuned_threshold_is_in_grid() -> None:
+    assert config.FINETUNED_THRESHOLD in config.THRESHOLD_GRID
+
+
+@pytest.mark.parametrize(
+    "value", [config.WEIGHTS_SHA256, config.METADATA_SHA256], ids=["weights", "meta"]
+)
+def test_release_sha256_is_64_lowercase_hex(value: str | None) -> None:
+    assert value is not None
+    assert re.fullmatch(r"[0-9a-f]{64}", value)
+
+
+@pytest.mark.parametrize(
+    ("url", "file_name"),
+    [
+        (config.WEIGHTS_URL, config.TRAINABLE_WEIGHTS_FILE),
+        (config.METADATA_URL, config.TRAINING_METADATA_FILE),
+    ],
+    ids=["weights", "meta"],
+)
+def test_release_url_points_to_the_release_file(
+    url: str | None, file_name: str
+) -> None:
+    assert url is not None
+    assert url.startswith(RELEASE_PREFIX)
+    assert url.endswith("/" + file_name)

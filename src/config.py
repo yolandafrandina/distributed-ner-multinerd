@@ -286,6 +286,26 @@ TRAINABLE_WEIGHTS_FILE: Final[str] = "trainable_weights.safetensors"
 TRAINING_METADATA_FILE: Final[str] = "training_metadata.json"
 TRAINING_REPORT_TEMPLATE: Final[str] = "training_{profile}.json"
 FINETUNED_NAME: Final[str] = "finetuned"
-# Pesi della Release: URL e SHA-256 si aggiungono dopo la pubblicazione.
-WEIGHTS_URL: Final[str | None] = None
-WEIGHTS_SHA256: Final[str | None] = None
+# Pesi della Release `weights-v1` (GitHub). Il training completo è stato eseguito
+# su Colab T4; il report è reports/training_full.json (``python main.py train
+# --profile full``). load_finetuned legge anche training_metadata.json, quindi
+# la Release pubblica entrambi i file.
+_RELEASE_BASE_URL: Final[str] = (
+    "https://github.com/yolandafrandina/distributed-ner-multinerd"
+    "/releases/download/weights-v1/"
+)
+# trainable_weights.safetensors: 45.675.216 byte; SHA-256 calcolato sul file
+# locale models/full/ (``sha256sum``) e coincidente con quello dei metadati.
+WEIGHTS_URL: Final[str | None] = _RELEASE_BASE_URL + TRAINABLE_WEIGHTS_FILE
+WEIGHTS_SHA256: Final[str | None] = (
+    "0f9afd6d958eea3ec5acb406d712080bc9e8a4818bbda9b75fd5712045fd71b1"
+)
+# training_metadata.json: SHA-256 calcolato sul file locale models/full/.
+METADATA_URL: Final[str | None] = _RELEASE_BASE_URL + TRAINING_METADATA_FILE
+METADATA_SHA256: Final[str | None] = (
+    "28cd604c075e26c6255a17040ef600616efc12d8a04c8d4f841f87430c87d0d9"
+)
+# Soglia scelta sul validation per il modello fine-tuned (micro F1 0,8298):
+# reports/threshold_search_finetuned_validation.csv, generato da
+# ``$env:OMP_NUM_THREADS=4; uv run python -m src.model_wrapper --model finetuned``.
+FINETUNED_THRESHOLD: Final[float] = 0.55
