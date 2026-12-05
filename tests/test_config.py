@@ -99,3 +99,8 @@ def test_cache_and_worker_constants() -> None:
     assert config.USE_CACHE is True
     assert config.CACHE_FORMAT_VERSION == 1
     assert config.WORKER_NUM_THREADS == 1
+
+
+def test_model_names_are_the_two_existing_constants_in_order() -> None:
+    assert config.MODEL_NAMES == (config.BASELINE_NAME, config.FINETUNED_NAME)
+    assert config.MODEL_NAMES == ("baseline", "finetuned")
