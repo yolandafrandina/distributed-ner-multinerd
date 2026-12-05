@@ -400,8 +400,19 @@ def test_notebook_is_clean_and_has_the_commands() -> None:
     assert code
     assert all(c["outputs"] == [] and c["execution_count"] is None for c in code)
     sources = "\n".join("".join(c["source"]) for c in code)
-    assert "PYTHONHASHSEED=0 python main.py train --profile full" in sources
+    venv_python = "/content/py311/bin/python"
+    assert f"PYTHONHASHSEED=0 {venv_python} main.py train --profile full" in sources
+    assert "uv venv /content/py311 --python 3.11" in sources
+    assert f"uv pip install --python {venv_python} -r" in sources
     assert "--no-emit-package torch" in sources
+    # torch si installa a parte; la versione si legge dal lock, mai letterale.
+    assert f"uv pip install --python {venv_python} torch=={{TORCH_VERSION}}" in sources
+    assert "tomllib" not in sources
+    assert '"reports/training_full.json"' in sources
+    markdown = "\n".join(
+        "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "markdown"
+    )
+    assert "Non salvare il notebook su GitHub da Colab" in markdown
     assert "--no-emit-project" in sources
     url = re.search(r'^REPO_URL = "([^"]+)"$', sources, re.MULTILINE)
     assert url is not None
@@ -409,3 +420,21 @@ def test_notebook_is_clean_and_has_the_commands() -> None:
     assert url.group(1).endswith(".git")
     assert re.search(r"^COMMIT = ", sources, re.MULTILINE)
     assert "torch.cuda.is_available()" in sources
+
+
+def test_notebook_torch_version_matches_the_lock() -> None:
+    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    config_cell = next(
+        "".join(c["source"])
+        for c in notebook["cells"]
+        if c["cell_type"] == "code" and "REPO_URL = " in "".join(c["source"])
+    )
+    found = re.search(r'^TORCH_VERSION = "([^"]+)"', config_cell, re.M)
+    assert found is not None
+    lock = tomllib.loads((config.PROJECT_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    versions = {
+        p["version"]
+        for p in lock["package"]
+        if p["name"] == "torch" and p["source"].get("registry") == PYPI_REGISTRY
+    }
+    assert versions == {found.group(1)}
