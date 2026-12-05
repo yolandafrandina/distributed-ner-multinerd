@@ -14,6 +14,9 @@ Rigenerazione (PowerShell, dalla root):
     uv run python -m src.model_wrapper --model baseline    # *_validation (soglia)
     uv run python -m src.model_wrapper --model finetuned
 
+I pesi usati da `evaluate` (`models/full`, non versionati) vengono dalla Release
+`weights-v1` del repository, con verifica SHA-256.
+
 I tempi (`benchmark_*`) variano con la macchina; le metriche sono deterministiche.
 
 `figures/` non è una copia di `reports/`: è generata dai file di questa cartella con
