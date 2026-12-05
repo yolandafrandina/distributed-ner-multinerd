@@ -92,3 +92,10 @@ def test_release_url_points_to_the_release_file(
     assert url is not None
     assert url.startswith(RELEASE_PREFIX)
     assert url.endswith("/" + file_name)
+
+
+def test_cache_and_worker_constants() -> None:
+    assert config.BASE_THRESHOLD == min(config.THRESHOLD_GRID) == 0.20
+    assert config.USE_CACHE is True
+    assert config.CACHE_FORMAT_VERSION == 1
+    assert config.WORKER_NUM_THREADS == 1

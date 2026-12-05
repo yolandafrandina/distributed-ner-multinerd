@@ -161,16 +161,17 @@ def merge_shards(
 
 
 def _init_worker(spec: ModelSpec) -> None:
-    """Initializer del worker: 1 thread torch, poi carica il modello in ``_MODEL``.
+    """Initializer del worker: thread torch fissi, poi carica il modello in ``_MODEL``.
 
-    I thread vanno fissati prima del caricamento: nel figlio spawn torch parte
-    con 4 thread intra-op. Il caricamento è locale (``local_files_only=True``).
+    I thread (``config.WORKER_NUM_THREADS``) vanno fissati prima del caricamento:
+    nel figlio spawn torch parte con 4 thread intra-op. Il caricamento è locale
+    (``local_files_only=True``).
 
     Args:
         spec: Specifica del modello da caricare.
     """
     global _MODEL
-    torch.set_num_threads(1)
+    torch.set_num_threads(config.WORKER_NUM_THREADS)
     seed_everything()
     if spec.weights_dir is None:
         _MODEL = load_model(local_files_only=True)
