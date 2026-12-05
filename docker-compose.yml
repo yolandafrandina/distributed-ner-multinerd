@@ -1,0 +1,14 @@
+services:
+  pipeline:
+    build: .
+    command: >-
+      sh -c "python main.py train --profile reduced
+      && python main.py evaluate --workers ${NUM_WORKERS:-2}"
+    volumes:
+      - ./cache:/app/cache
+      - ./models:/app/models
+      - ./reports/docker:/app/reports
+      - hf-cache:/root/.cache/huggingface
+
+volumes:
+  hf-cache:
