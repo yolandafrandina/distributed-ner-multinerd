@@ -63,6 +63,7 @@ class Setup:
         self.predict_calls: list[dict[str, Any]] = []
         self.download_calls: list[Path] = []
         self.split_calls: list[tuple[str, Any]] = []
+        self.events: list[str] = []
 
     def predict_cached(
         self,
@@ -71,6 +72,7 @@ class Setup:
         spec: ModelSpec,
         **kwargs: Any,
     ) -> dict[int, list[ScoredSpan]]:
+        self.events.append("predict_cached")
         self.predict_calls.append(
             {"sentences": sentences, "prompts": prompts, "spec": spec, **kwargs}
         )
@@ -97,7 +99,15 @@ def setup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Setup:
     s = Setup(tmp_path)
     monkeypatch.setattr(pipeline, "predict_cached", s.predict_cached)
     monkeypatch.setattr(pipeline, "download_release_weights", s.download)
-    monkeypatch.setattr(pipeline, "tokenizer_revision", lambda: TOKENIZER_REV)
+
+    def tokenizer_revision() -> str:
+        s.events.append("tokenizer_revision")
+        return TOKENIZER_REV
+
+    monkeypatch.setattr(pipeline, "tokenizer_revision", tokenizer_revision)
+    monkeypatch.setattr(
+        pipeline, "ensure_model_files", lambda: s.events.append("ensure_model_files")
+    )
     monkeypatch.setattr(
         pipeline,
         "download_split_files",
@@ -274,3 +284,18 @@ def test_evaluate_sentences_uses_the_split_of_the_sentences(
         "metrics_finetuned_validation.json",
         "comparison_validation.csv",
     ]
+
+
+def test_model_files_are_ensured_before_tokenizer_revision_and_workers(
+    setup: Setup, tmp_path: Path
+) -> None:
+    write_weights(setup.weights_dir)
+    _run(setup, tmp_path / "out")
+    assert setup.events[0] == "ensure_model_files"
+    assert setup.events.count("ensure_model_files") == 1
+    assert setup.events.index("ensure_model_files") < setup.events.index(
+        "tokenizer_revision"
+    )
+    assert setup.events.index("ensure_model_files") < setup.events.index(
+        "predict_cached"
+    )

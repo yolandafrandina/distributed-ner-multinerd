@@ -24,6 +24,7 @@ from src.data_ingestion import (
 from src.evaluator import evaluate, save_report, write_comparison
 from src.model_wrapper import (
     build_report_extra,
+    ensure_model_files,
     filter_by_threshold,
     tokenizer_revision,
 )
@@ -109,6 +110,8 @@ def run_evaluation(
 
     Se ``training_metadata.json`` manca in ``weights_dir`` si scaricano i pesi
     della Release (con verifica SHA-256) prima di caricare il fine-tuned.
+    Checkpoint ed encoder si portano nella cache di Hugging Face prima di
+    ``tokenizer_revision`` e dei worker, che caricano solo da cache.
 
     Args:
         num_workers: Worker del motore, tra 1 e ``config.MAX_WORKERS``.
@@ -124,6 +127,7 @@ def run_evaluation(
     if not (weights_dir / config.TRAINING_METADATA_FILE).exists():
         logger.info("pesi assenti in %s: download dalla Release", weights_dir)
         download_release_weights(weights_dir)
+    ensure_model_files()
     files = download_split_files()
     splits = load_splits({_TEST_SPLIT: files[_TEST_SPLIT]})
     test = build_subsets(splits, names=(_TEST_SPLIT,))[_TEST_SPLIT]
