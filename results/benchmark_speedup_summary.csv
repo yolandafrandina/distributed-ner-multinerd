@@ -1,0 +1,5 @@
+config,median_total_seconds,median_predict_seconds,speedup_total_vs_1_worker,speedup_predict_vs_1_worker,speedup_total_vs_reference,speedup_predict_vs_reference
+reference_4threads,115.1581,110.3022,1.5239,1.4763,1.0000,1.0000
+workers_1,175.4855,162.8360,1.0000,1.0000,0.6562,0.6774
+workers_2,125.3115,107.7762,1.4004,1.5109,0.9190,1.0234
+workers_4,108.7778,83.3299,1.6132,1.9541,1.0587,1.3237

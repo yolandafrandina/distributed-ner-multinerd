@@ -1,0 +1,135 @@
+{
+  "model": "baseline",
+  "split": "test",
+  "n_sentences": 1000,
+  "n_gold_entities": 1665,
+  "n_pred_entities": 1972,
+  "seqeval_version": "1.2.2",
+  "mode": "strict",
+  "scheme": "IOB2",
+  "zero_division": 0,
+  "macro_classes": [
+    "ANIM",
+    "CEL",
+    "DIS",
+    "EVE",
+    "FOOD",
+    "INST",
+    "LOC",
+    "MEDIA",
+    "MYTH",
+    "ORG",
+    "PER",
+    "PLANT",
+    "TIME",
+    "VEHI"
+  ],
+  "micro": {
+    "precision": 0.6069979716024341,
+    "recall": 0.7189189189189189,
+    "f1": 0.658234808908441,
+    "support": 1665
+  },
+  "macro": {
+    "precision": 0.3797156751110114,
+    "recall": 0.4928335454294778,
+    "f1": 0.4085959256030464,
+    "support": 1665
+  },
+  "per_class": {
+    "PER": {
+      "precision": 0.8416666666666667,
+      "recall": 0.9505882352941176,
+      "f1": 0.8928176795580111,
+      "support": 425
+    },
+    "ORG": {
+      "precision": 0.33507853403141363,
+      "recall": 0.810126582278481,
+      "f1": 0.47407407407407404,
+      "support": 79
+    },
+    "LOC": {
+      "precision": 0.857429718875502,
+      "recall": 0.854,
+      "f1": 0.8557114228456913,
+      "support": 500
+    },
+    "ANIM": {
+      "precision": 0.35714285714285715,
+      "recall": 0.30303030303030304,
+      "f1": 0.32786885245901637,
+      "support": 33
+    },
+    "CEL": {
+      "precision": 0.5,
+      "recall": 0.2777777777777778,
+      "f1": 0.35714285714285715,
+      "support": 36
+    },
+    "DIS": {
+      "precision": 0.4098360655737705,
+      "recall": 0.625,
+      "f1": 0.4950495049504951,
+      "support": 40
+    },
+    "EVE": {
+      "precision": 0.2857142857142857,
+      "recall": 0.8888888888888888,
+      "f1": 0.43243243243243246,
+      "support": 18
+    },
+    "FOOD": {
+      "precision": 0.12698412698412698,
+      "recall": 0.34782608695652173,
+      "f1": 0.18604651162790695,
+      "support": 23
+    },
+    "INST": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 7
+    },
+    "MEDIA": {
+      "precision": 0.3181818181818182,
+      "recall": 0.2692307692307692,
+      "f1": 0.2916666666666667,
+      "support": 52
+    },
+    "MYTH": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 15
+    },
+    "PLANT": {
+      "precision": 0.5357142857142857,
+      "recall": 0.5769230769230769,
+      "f1": 0.5555555555555555,
+      "support": 26
+    },
+    "TIME": {
+      "precision": 0.4149377593360996,
+      "recall": 0.49627791563275436,
+      "f1": 0.4519774011299435,
+      "support": 403
+    },
+    "VEHI": {
+      "precision": 0.3333333333333333,
+      "recall": 0.5,
+      "f1": 0.4,
+      "support": 8
+    }
+  },
+  "extra": {
+    "model_id": "urchade/gliner_multi-v2.1",
+    "model_revision": "443d26d654e0324125a96bebd8e796c14ff2efe6",
+    "tokenizer_revision": "a0484667b22365f84929a935b5e50a51f71f159d",
+    "label_style": "simple",
+    "language": "en",
+    "threshold": 0.75,
+    "flat_ner": "true",
+    "batch_size": 8
+  }
+}

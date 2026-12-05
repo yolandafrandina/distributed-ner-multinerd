@@ -1,0 +1,38 @@
+{
+  "speedup": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "physical_cores": 4,
+    "logical_cores": 8,
+    "ram_total_mib": 20259.3046875,
+    "python": "3.11.14",
+    "torch": "2.15.0+cpu",
+    "gliner": "0.2.30",
+    "psutil": "7.2.2",
+    "started_at": "2026-12-05T17:03:00+01:00"
+  },
+  "cache": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "physical_cores": 4,
+    "logical_cores": 8,
+    "ram_total_mib": 20259.3046875,
+    "python": "3.11.14",
+    "torch": "2.15.0+cpu",
+    "gliner": "0.2.30",
+    "psutil": "7.2.2",
+    "started_at": "2026-12-05T17:29:35+01:00"
+  },
+  "batch": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "physical_cores": 4,
+    "logical_cores": 8,
+    "ram_total_mib": 20259.3046875,
+    "python": "3.11.14",
+    "torch": "2.15.0+cpu",
+    "gliner": "0.2.30",
+    "psutil": "7.2.2",
+    "started_at": "2026-12-05T17:35:13+01:00"
+  }
+}

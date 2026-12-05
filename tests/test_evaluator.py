@@ -17,7 +17,9 @@ from src.evaluator import (
     EvaluationResult,
     IncompatibleReportsError,
     InvalidSpanError,
+    MalformedReportError,
     Metrics,
+    UnknownModelError,
     evaluate,
     save_report,
     spans_to_tags,
@@ -269,8 +271,10 @@ def test_evaluate_fixtures_perfect_predictions() -> None:
 def test_save_report(tmp_path: Path) -> None:
     result = _evaluate(MIXED_SENTENCES, MIXED_PREDICTIONS)
     extra = {"seed": 42, "note": "è"}
-    path = save_report(result, model="base", extra=extra, reports_dir=tmp_path / "r")
-    assert path == tmp_path / "r" / "metrics_base_test.json"
+    path = save_report(
+        result, model="baseline", extra=extra, reports_dir=tmp_path / "r"
+    )
+    assert path == tmp_path / "r" / "metrics_baseline_test.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert list(data) == [
         "model",
@@ -288,7 +292,7 @@ def test_save_report(tmp_path: Path) -> None:
         "per_class",
         "extra",
     ]
-    assert data["model"] == "base"
+    assert data["model"] == "baseline"
     assert data["split"] == "test"
     assert (data["n_sentences"], data["n_gold_entities"]) == (2, 4)
     assert data["n_pred_entities"] == 5
@@ -309,7 +313,7 @@ def test_save_report(tmp_path: Path) -> None:
     assert isinstance(data["per_class"]["LOC"]["f1"], float)
     assert data["extra"] == extra
     first = path.read_bytes()
-    save_report(result, model="base", extra=extra, reports_dir=tmp_path / "r")
+    save_report(result, model="baseline", extra=extra, reports_dir=tmp_path / "r")
     assert path.read_bytes() == first
 
 
@@ -367,4 +371,61 @@ def test_write_comparison_incompatible(
     mutate(data)
     fine.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(IncompatibleReportsError):
+        write_comparison(base, fine, reports_dir=tmp_path)
+
+
+@pytest.mark.parametrize("model", ["base", "", "Baseline", "x/y", "finetuned "])
+def test_save_report_rejects_unknown_model(tmp_path: Path, model: str) -> None:
+    result = _evaluate(MIXED_SENTENCES, MIXED_PREDICTIONS)
+    with pytest.raises(UnknownModelError):
+        save_report(result, model=model, extra={}, reports_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_write_comparison_rejects_swapped_models(tmp_path: Path) -> None:
+    base, fine = _two_reports(tmp_path)
+    with pytest.raises(IncompatibleReportsError, match="primo"):
+        write_comparison(fine, base, reports_dir=tmp_path)
+    with pytest.raises(IncompatibleReportsError, match="secondo"):
+        write_comparison(base, base, reports_dir=tmp_path)
+
+
+def _drop_split(data: dict) -> None:
+    del data["split"]
+
+
+def _drop_micro_f1(data: dict) -> None:
+    del data["micro"]["f1"]
+
+
+def _drop_class_support(data: dict) -> None:
+    del data["per_class"]["PER"]["support"]
+
+
+@pytest.mark.parametrize(
+    ("mutate", "key"),
+    [
+        (_drop_split, "'split'"),
+        (_drop_micro_f1, "micro.f1"),
+        (_drop_class_support, "per_class.PER.support"),
+    ],
+)
+def test_write_comparison_names_file_and_missing_key(
+    tmp_path: Path, mutate: Callable[[dict], None], key: str
+) -> None:
+    base, fine = _two_reports(tmp_path)
+    data = json.loads(fine.read_text(encoding="utf-8"))
+    mutate(data)
+    fine.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(MalformedReportError) as caught:
+        write_comparison(base, fine, reports_dir=tmp_path)
+    assert str(fine) in str(caught.value)
+    assert key in str(caught.value)
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}"])
+def test_write_comparison_rejects_foreign_json(tmp_path: Path, text: str) -> None:
+    base, fine = _two_reports(tmp_path)
+    base.write_text(text, encoding="utf-8")
+    with pytest.raises(MalformedReportError, match="baseline_test.json"):
         write_comparison(base, fine, reports_dir=tmp_path)

@@ -289,6 +289,8 @@ TRAINABLE_WEIGHTS_FILE: Final[str] = "trainable_weights.safetensors"
 TRAINING_METADATA_FILE: Final[str] = "training_metadata.json"
 TRAINING_REPORT_TEMPLATE: Final[str] = "training_{profile}.json"
 FINETUNED_NAME: Final[str] = "finetuned"
+# Ordine fisso: baseline, poi fine-tuned (colonne del confronto, scelte di argparse).
+MODEL_NAMES: Final[tuple[str, str]] = (BASELINE_NAME, FINETUNED_NAME)
 # Pesi della Release `weights-v1` (GitHub). Il training completo è stato eseguito
 # su Colab T4; il report è reports/training_full.json (``python main.py train
 # --profile full``). load_finetuned legge anche training_metadata.json, quindi
@@ -330,3 +332,19 @@ WORKER_NUM_THREADS: Final[int] = 1
 # tutte le chiavi.
 USE_CACHE: Final[bool] = True
 CACHE_FORMAT_VERSION: Final[int] = 1
+
+# Misure (F8, src/benchmark.py): solo sul validation. Il modello misurato è la
+# baseline, che ha la stessa architettura del fine-tuned.
+BENCHMARK_NAMES: Final[tuple[str, ...]] = ("cache", "speedup", "batch")
+BENCHMARK_REPETITIONS: Final[int] = 3
+BENCHMARK_WORKERS: Final[tuple[int, ...]] = (1, 2, 4)
+# Thread torch del riferimento a un processo (i core fisici, come i worker).
+BENCHMARK_REFERENCE_THREADS: Final[int] = 4
+BENCHMARK_BATCH_SIZES: Final[tuple[int, ...]] = (1, 4, 8, 16, 32)
+BENCHMARK_BATCH_SENTENCES: Final[int] = 160
+BENCHMARK_SENTENCES: Final[int] = 500
+BENCHMARK_CPU_SAMPLE_SECONDS: Final[float] = 1.0
+BENCHMARK_MACHINE_FILE: Final[str] = "benchmark_machine.json"
+BENCHMARK_RUNS_FILE_TEMPLATE: Final[str] = "benchmark_{name}_runs.csv"
+BENCHMARK_SUMMARY_FILE_TEMPLATE: Final[str] = "benchmark_{name}_summary.csv"
+BENCHMARK_SHARDS_FILE: Final[str] = "benchmark_speedup_shards.csv"

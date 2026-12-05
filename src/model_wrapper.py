@@ -176,7 +176,7 @@ def predict_scored(
 
     Args:
         model: Modello caricato con ``load_model``.
-        sentences: Frasi da predire (mai quelle del test).
+        sentences: Frasi da predire.
         label_prompts: Dizionario codice → prompt (vedi ``validate_label_prompts``).
         threshold: Soglia di gliner (confronto stretto).
         batch_size: Frasi per batch; gli score variano di circa 1e-5 col batch.
@@ -241,6 +241,51 @@ def filter_by_threshold(
         index: [Span(s.start, s.end, s.label) for s in spans if s.score > limit]
         for index, spans in scored.items()
     }
+
+
+def build_report_extra(
+    *,
+    label_style: str,
+    language: str,
+    threshold: float,
+    tokenizer_rev: str,
+    weights_dir: Path | None = None,
+) -> dict[str, str | int | float]:
+    """Metadati dei report di valutazione (chiave ``extra`` di ``save_report``).
+
+    Unica costruzione, usata dalla ricerca di soglia (F6) e dalla valutazione
+    finale (F8). Non contiene né numero di worker né uso della cache: il risultato
+    non ne dipende e i JSON devono restare identici byte per byte.
+
+    Args:
+        label_style: Stile del dizionario di etichette.
+        language: Lingua del dizionario.
+        threshold: Soglia applicata.
+        tokenizer_rev: Revisione del tokenizer (``tokenizer_revision()``).
+        weights_dir: Cartella dei pesi per il fine-tuned, None per la baseline.
+
+    Returns:
+        I metadati; per il fine-tuned anche ``weights_sha256`` e ``profile``.
+    """
+    extra: dict[str, str | int | float] = {
+        "model_id": config.MODEL_ID,
+        "model_revision": config.MODEL_REVISION,
+        "tokenizer_revision": tokenizer_rev,
+        "label_style": label_style,
+        "language": language,
+        "threshold": threshold,
+        "flat_ner": "true" if config.FLAT_NER else "false",
+        "batch_size": config.PREDICTION_BATCH_SIZE,
+    }
+    if weights_dir is not None:
+        # Import locale: src.trainer importa load_model da questo modulo.
+        from src.trainer import read_training_metadata, sha256_file
+
+        extra["weights_sha256"] = sha256_file(
+            weights_dir / config.TRAINABLE_WEIGHTS_FILE
+        )
+        extra["profile"] = read_training_metadata(weights_dir)["profile"]
+    return extra
 
 
 def select_best(rows: Sequence[SearchRow]) -> SearchRow:
@@ -379,7 +424,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument(
         "--model",
-        choices=(config.BASELINE_NAME, config.FINETUNED_NAME),
+        choices=config.MODEL_NAMES,
         default=config.BASELINE_NAME,
     )
     parser.add_argument(
@@ -395,19 +440,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     files = download_split_files()
     splits = load_splits({_BASELINE_SPLIT: files[_BASELINE_SPLIT]})
     validation = build_subsets(splits, names=(_BASELINE_SPLIT,))[_BASELINE_SPLIT]
-    extra: dict[str, str | int | float] = {}
     if finetuned:
         # Import locale: src.trainer importa load_model da questo modulo.
-        from src.trainer import load_finetuned, read_training_metadata, sha256_file
+        from src.trainer import load_finetuned
 
         model = load_finetuned(args.weights_dir)
-        metadata = read_training_metadata(args.weights_dir)
-        extra = {
-            "weights_sha256": sha256_file(
-                args.weights_dir / config.TRAINABLE_WEIGHTS_FILE
-            ),
-            "profile": metadata["profile"],
-        }
         combos = [(config.LABEL_STYLE, config.LABEL_LANGUAGE)]
     else:
         model = load_model()
@@ -435,17 +472,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     metrics = save_report(
         results[(best.style, best.language, best.threshold)],
         model=args.model,
-        extra={
-            "model_id": config.MODEL_ID,
-            "model_revision": config.MODEL_REVISION,
-            "tokenizer_revision": tok_revision,
-            "label_style": best.style,
-            "language": best.language,
-            "threshold": best.threshold,
-            "flat_ner": "true" if config.FLAT_NER else "false",
-            "batch_size": config.PREDICTION_BATCH_SIZE,
-            **extra,
-        },
+        extra=build_report_extra(
+            label_style=best.style,
+            language=best.language,
+            threshold=best.threshold,
+            tokenizer_rev=tok_revision,
+            weights_dir=args.weights_dir if finetuned else None,
+        ),
         reports_dir=args.reports_dir,
     )
     search = write_threshold_search(

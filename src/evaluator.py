@@ -47,7 +47,15 @@ class EmptyGroundTruthError(ValueError):
 
 
 class IncompatibleReportsError(ValueError):
-    """I due report non si riferiscono agli stessi dati di valutazione."""
+    """I due report non si riferiscono agli stessi dati o ai modelli attesi."""
+
+
+class UnknownModelError(ValueError):
+    """Il nome del modello non è in ``config.MODEL_NAMES``."""
+
+
+class MalformedReportError(ValueError):
+    """Un JSON di report non ha la struttura scritta da ``save_report``."""
 
 
 @dataclass(frozen=True)
@@ -243,8 +251,13 @@ def save_report(
         Il percorso del file scritto.
 
     Raises:
+        UnknownModelError: ``model`` non è in ``config.MODEL_NAMES``.
         ValueError: Se un valore non è finito (``allow_nan=False``).
     """
+    if model not in config.MODEL_NAMES:
+        raise UnknownModelError(
+            f"modello {model!r} sconosciuto: ammessi {config.MODEL_NAMES}"
+        )
     data = {
         "model": model,
         "split": result.split,
@@ -270,12 +283,61 @@ def save_report(
     return path
 
 
+_METRIC_KEYS = ("precision", "recall", "f1", "support")
+_REPORT_KEYS = (
+    "model",
+    "split",
+    "n_sentences",
+    "n_gold_entities",
+    "micro",
+    "macro",
+    "per_class",
+)
+
+
 def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    """Legge un report e ne controlla la struttura.
+
+    Raises:
+        MalformedReportError: JSON non valido, chiave mancante o metriche
+            incomplete; il messaggio indica file e chiave.
+    """
+
+    def fail(problem: str) -> MalformedReportError:
+        return MalformedReportError(f"{path}: {problem}")
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise fail(f"JSON non valido ({exc})") from exc
+    if not isinstance(data, dict):
+        raise fail("la radice non è un oggetto")
+    for key in _REPORT_KEYS:
+        if key not in data:
+            raise fail(f"chiave mancante: {key!r}")
+    blocks = {"micro": data["micro"], "macro": data["macro"]}
+    if not isinstance(data["per_class"], dict):
+        raise fail("per_class non è un oggetto")
+    blocks.update({f"per_class.{c}": m for c, m in data["per_class"].items()})
+    for name, block in blocks.items():
+        if not isinstance(block, dict):
+            raise fail(f"{name} non è un oggetto")
+        for key in _METRIC_KEYS:
+            if key not in block:
+                raise fail(f"chiave mancante: {name}.{key}")
+    return data
 
 
 def _check_compatible(baseline: Mapping, finetuned: Mapping) -> None:
-    """Verifica che i due report valutino gli stessi dati."""
+    """Verifica che i due report siano dei modelli attesi e sugli stessi dati."""
+    for role, report, expected in (
+        ("primo", baseline, config.BASELINE_NAME),
+        ("secondo", finetuned, config.FINETUNED_NAME),
+    ):
+        if report["model"] != expected:
+            raise IncompatibleReportsError(
+                f"il {role} report è di {report['model']!r}, atteso {expected!r}"
+            )
     for key in ("split", "n_sentences", "n_gold_entities"):
         if baseline[key] != finetuned[key]:
             raise IncompatibleReportsError(
@@ -326,7 +388,9 @@ def write_comparison(
         Il percorso del CSV scritto.
 
     Raises:
-        IncompatibleReportsError: Se i report differiscono per split,
+        MalformedReportError: Un JSON non ha la struttura di ``save_report``.
+        IncompatibleReportsError: Il primo report non è del baseline o il
+            secondo non è del fine-tuned, oppure differiscono per split,
             n_sentences, n_gold_entities o support di una classe comune.
     """
     base = _load(baseline_json)
