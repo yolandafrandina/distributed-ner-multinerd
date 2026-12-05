@@ -30,6 +30,7 @@ from gliner.training import Trainer, TrainingArguments
 from safetensors.torch import load_file, save_file
 
 from src import config
+from src.caching_manager import atomic_write_text
 from src.data_ingestion import (
     Sentence,
     build_subsets,
@@ -226,16 +227,6 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _atomic_write_text(path: Path, text: str) -> None:
-    """Scrive un file di testo via file temporaneo + ``os.replace``."""
-    tmp = path.with_name(path.name + ".tmp")
-    try:
-        tmp.write_text(text, encoding="utf-8", newline="\n")
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
-
-
 def _device_info() -> dict[str, Any]:
     """Device usato e numero di thread di torch."""
     if torch.cuda.is_available():
@@ -303,7 +294,7 @@ def save_trainable(
         "eval_loss": list(eval_history),
     }
     meta_path = output_dir / config.TRAINING_METADATA_FILE
-    _atomic_write_text(
+    atomic_write_text(
         meta_path, json.dumps(metadata, indent=2, ensure_ascii=False) + "\n"
     )
     return weights, meta_path
@@ -492,6 +483,6 @@ def run_profile(
     report_path = reports_dir / config.TRAINING_REPORT_TEMPLATE.format(
         profile=profile_name
     )
-    _atomic_write_text(report_path, json.dumps(report, indent=2) + "\n")
+    atomic_write_text(report_path, json.dumps(report, indent=2) + "\n")
     print(f"scritti: {weights}\n         {metadata}\n         {report_path}")
     return report

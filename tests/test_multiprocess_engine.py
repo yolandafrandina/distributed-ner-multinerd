@@ -14,17 +14,11 @@ import torch
 from gliner import GLiNER
 
 from src import config, multiprocess_engine
-from src.data_ingestion import (
-    Sentence,
-    build_subsets,
-    download_split_files,
-    load_splits,
-)
+from src.data_ingestion import Sentence
 from src.evaluator import AlignmentError
 from src.model_wrapper import (
     LabelPromptError,
     ScoredSpan,
-    load_model,
     predict_scored,
 )
 from src.multiprocess_engine import (
@@ -239,17 +233,6 @@ def test_model_spec_inconsistent_raises(kind: Any, weights_dir: Path | None) -> 
 # --- con il modello ---
 
 
-@pytest.fixture(scope="module")
-def validation37(tmp_path_factory: pytest.TempPathFactory) -> list[Sentence]:
-    files = download_split_files()
-    splits = load_splits(
-        {"validation": files["validation"]},
-        cache_dir=tmp_path_factory.mktemp("cache"),
-    )
-    subset = build_subsets(splits, names=("validation",))["validation"]
-    return subset[:N_SENTENCES]
-
-
 def _reference(
     loader: Callable[[], GLiNER], sentences: list[Sentence]
 ) -> dict[int, list[ScoredSpan]]:
@@ -264,11 +247,6 @@ def _reference(
     del model
     gc.collect()
     return result
-
-
-@pytest.fixture(scope="module")
-def baseline_reference(validation37: list[Sentence]) -> dict[int, list[ScoredSpan]]:
-    return _reference(lambda: load_model(local_files_only=True), validation37)
 
 
 @pytest.fixture(scope="module")
@@ -337,3 +315,14 @@ def test_worker_load_failure_reaches_the_caller_in_bounded_time(
             future.result(timeout=FAILURE_TIMEOUT_SECONDS)
     assert isinstance(caught.value.__cause__, BrokenProcessPool)
     assert time.perf_counter() - start < FAILURE_TIMEOUT_SECONDS
+
+
+def test_worker_threads_come_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+    monkeypatch.setattr(config, "WORKER_NUM_THREADS", 3)
+    monkeypatch.setattr(torch, "set_num_threads", calls.append)
+    monkeypatch.setattr(multiprocess_engine, "load_model", lambda **_: "modello")
+    monkeypatch.setattr(multiprocess_engine, "seed_everything", lambda: None)
+    monkeypatch.setattr(multiprocess_engine, "_MODEL", None)
+    multiprocess_engine._init_worker(ModelSpec("baseline"))
+    assert calls == [3]

@@ -124,6 +124,9 @@ THRESHOLD_GRID: Final[tuple[float, ...]] = (
     0.75,
     0.80,
 )
+# Soglia a cui si predice una sola volta (D45): le soglie della griglia si
+# applicano poi come filtro sugli score grezzi.
+BASE_THRESHOLD: Final[float] = min(THRESHOLD_GRID)
 
 # Dizionari codice MultiNERD → prompt: LABEL_PROMPTS[stile][lingua]. Scritti prima
 # della misura e non più ritoccati. L'ordine di stili e lingue è quello dello
@@ -319,3 +322,11 @@ FINETUNED_THRESHOLD: Final[float] = 0.55
 NUM_WORKERS: Final[int] = 4
 MAX_WORKERS: Final[int] = 4
 START_METHOD: Final[str] = "spawn"
+# Thread torch di ogni worker del motore (D62); entra nella chiave della cache.
+WORKER_NUM_THREADS: Final[int] = 1
+
+# Cache delle predizioni (F4): memoizzazione degli score grezzi a BASE_THRESHOLD,
+# un file JSON per chiave in CACHE_DIR. Cambiare CACHE_FORMAT_VERSION invalida
+# tutte le chiavi.
+USE_CACHE: Final[bool] = True
+CACHE_FORMAT_VERSION: Final[int] = 1
