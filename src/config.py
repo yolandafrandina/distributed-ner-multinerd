@@ -309,3 +309,13 @@ METADATA_SHA256: Final[str | None] = (
 # reports/threshold_search_finetuned_validation.csv, generato da
 # ``$env:OMP_NUM_THREADS=4; uv run python -m src.model_wrapper --model finetuned``.
 FINETUNED_THRESHOLD: Final[float] = 0.55
+
+# Motore multiprocesso (F5). 4 = core fisici dell'i7-1165G7 (8 thread logici):
+# ogni worker usa 1 thread torch e il picco di RAM è circa 3,6 GiB a worker
+# (peak_wset al caricamento, ricognizione F5 punto 4d: notes/ricognizione/f5_p4c.py).
+# "spawn" è l'unico metodo su Windows (multiprocessing/context.py:329-350);
+# su Linux il default di Python 3.11 sarebbe fork (context.py:274-327): lo si
+# fissa per avere lo stesso comportamento su tutte le piattaforme.
+NUM_WORKERS: Final[int] = 4
+MAX_WORKERS: Final[int] = 4
+START_METHOD: Final[str] = "spawn"
