@@ -1,0 +1,6 @@
+services:
+  pipeline:
+    network_mode: none
+    environment:
+      HF_HUB_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"

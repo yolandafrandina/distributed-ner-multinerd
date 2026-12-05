@@ -25,7 +25,8 @@ from typing import NamedTuple
 import numpy as np
 import torch
 from gliner import GLiNER
-from huggingface_hub import scan_cache_dir
+from huggingface_hub import scan_cache_dir, snapshot_download
+from transformers import AutoConfig, AutoTokenizer
 
 from src import config
 from src.data_ingestion import (
@@ -105,6 +106,33 @@ def load_model(
     model.freeze_component(_ENCODER_COMPONENT)
     model.eval()
     return model
+
+
+def ensure_model_files(
+    model_id: str = config.MODEL_ID,
+    revision: str = config.MODEL_REVISION,
+    encoder_name: str = config.ENCODER_NAME,
+) -> None:
+    """Scarica nella cache di Hugging Face i file che i worker leggono offline.
+
+    I worker caricano con ``local_files_only=True``: questa funzione, nel
+    processo principale, porta in cache gli stessi file che ``load_model``
+    scarica senza caricare il modello in RAM. Usa le stesse chiamate di gliner
+    0.2.30: ``snapshot_download`` con repository e revisione (come
+    ``_download_model``, model.py:1546-1559), ``AutoTokenizer.from_pretrained``
+    sull'encoder (come ``_load_tokenizer``, model.py:1406-1411, perché lo
+    snapshot non ha ``tokenizer_config.json``) e ``AutoConfig.from_pretrained``
+    sull'encoder (come encoder.py:90-93). Con la cache piena e
+    ``HF_HUB_OFFLINE=1`` non usa la rete.
+
+    Args:
+        model_id: Repository del checkpoint GLiNER.
+        revision: Commit del checkpoint.
+        encoder_name: Repository dell'encoder (tokenizer e configurazione).
+    """
+    snapshot_download(repo_id=model_id, revision=revision)
+    AutoTokenizer.from_pretrained(encoder_name)
+    AutoConfig.from_pretrained(encoder_name)
 
 
 def tokenizer_revision(repo_id: str = config.ENCODER_NAME) -> str:

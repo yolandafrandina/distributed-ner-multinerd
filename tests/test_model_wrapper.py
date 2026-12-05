@@ -1,7 +1,7 @@
 """Test di src.model_wrapper (checkpoint reale in cache, nessuna rete)."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +11,7 @@ from conftest import SharedModel
 from gliner import GLiNER
 from huggingface_hub import constants
 
-from src import config
+from src import config, model_wrapper
 from src.data_ingestion import Sentence, Span, build_sentence
 from src.evaluator import AlignmentError, evaluate
 from src.model_wrapper import (
@@ -19,6 +19,7 @@ from src.model_wrapper import (
     ScoredSpan,
     SearchRow,
     TokenizerRevisionError,
+    ensure_model_files,
     filter_by_threshold,
     predict_scored,
     search_combination,
@@ -384,3 +385,35 @@ def test_write_threshold_search_names_the_file_after_the_model(
     assert path.read_text(encoding="utf-8").splitlines()[1] == (
         "simple,en,0.20,0.5000,0.2500,0.3333,7"
     )
+
+
+def test_ensure_model_files_requests_the_config_repos_and_revision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, tuple[object, ...], dict[str, object]]] = []
+
+    def record(name: str) -> Callable[..., None]:
+        def fake(*args: object, **kwargs: object) -> None:
+            calls.append((name, args, kwargs))
+
+        return fake
+
+    def no_model(*args: object, **kwargs: object) -> None:
+        raise AssertionError("il modello non va caricato")
+
+    monkeypatch.setattr(model_wrapper, "snapshot_download", record("snapshot"))
+    monkeypatch.setattr(
+        model_wrapper.AutoTokenizer, "from_pretrained", record("tokenizer")
+    )
+    monkeypatch.setattr(model_wrapper.AutoConfig, "from_pretrained", record("config"))
+    monkeypatch.setattr(model_wrapper.GLiNER, "from_pretrained", no_model)
+    ensure_model_files()
+    assert calls == [
+        (
+            "snapshot",
+            (),
+            {"repo_id": config.MODEL_ID, "revision": config.MODEL_REVISION},
+        ),
+        ("tokenizer", (config.ENCODER_NAME,), {}),
+        ("config", (config.ENCODER_NAME,), {}),
+    ]
